@@ -433,11 +433,21 @@ void PsyX_Pad_InternalPadUpdates()
 			}
 
 			// Update keyboard for PAD
-			if ((g_activeKeyboardControllers & (1 << i)) && kbInputs != 0xffff)
+			// A text prompt (mp chat, high-score name, etc.) owns the keyboard
+			// via g_cfg_gameOnTextInput. Merging those keys into the pad word
+			// also forced ANALOG OFF (id 0x41), and that mode stuck after the
+			// prompt closed — so a connected gamepad's analogue stick went
+			// dead until the player toggled Select+Start. Skip the merge while
+			// a prompt is up, and never force analog off when a real
+			// controller is attached to this slot (the close frame can still
+			// see a held key, e.g. Enter, after the prompt has already
+			// released the handler).
+			if ((g_activeKeyboardControllers & (1 << i)) && kbInputs != 0xffff
+				&& !g_cfg_gameOnTextInput)
 			{
 				pad->status = 0;	// PadStateStable?
 
-				if (pad->id != 0x41)
+				if (pad->id != 0x41 && !controller->gc)
 				{
 					if(pad->id != 0x73)
 						eprintf("Port %d ANALOG: OFF\n", i + 1);

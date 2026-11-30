@@ -21,6 +21,7 @@ typedef struct
 
 	u_char*				padData;
 	bool				switchingAnalog;
+	bool				kbForcedDigital;	// the keyboard switched ANALOG off; give it back when the keys are up
 } PsyXController;
 
 int						g_cfg_controllerToSlotMapping[MAX_CONTROLLERS] = { -1, -1 };
@@ -424,6 +425,8 @@ void PsyX_Pad_InternalPadUpdates()
 						eprintf("Port %d ANALOG: OFF\n", i + 1);
 						pad->id = 0x41;
 					}
+
+					controller->kbForcedDigital = false;	// the player chose; do not undo it
 				}
 				controller->switchingAnalog = true;
 			}
@@ -442,10 +445,26 @@ void PsyX_Pad_InternalPadUpdates()
 					if(pad->id != 0x73)
 						eprintf("Port %d ANALOG: OFF\n", i + 1);
 
+					// REMEMBER that the KEYBOARD did this: a controller that was in analog
+					// mode has to get it back, see below.
+					if (pad->id == 0x73 && controller->deviceId >= 0)
+						controller->kbForcedDigital = true;
+
 					pad->id = 0x41; // force disable analog
 				}
 
 				*(u_short*)pad->buttons &= kbInputs;
+			}
+			else if (controller->kbForcedDigital)
+			{
+				// No key is down any more. The keyboard used to switch analog off for good
+				// on the first key it saw (Enter in a menu, T or Enter in the chat box), and
+				// only Select+Start brought it back -- so the sticks died after any menu or
+				// chat use. A real controller that was analog before the keys goes back to it.
+				controller->kbForcedDigital = false;
+
+				if (pad->id == 0x41)
+					pad->id = 0x73;
 			}
 
 			// last, so the probe sees the word the engine will actually read

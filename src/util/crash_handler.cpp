@@ -96,6 +96,7 @@ void GetExceptionStrings(DWORD code, const char** pName, const char** pDescripti
 }
 
 extern char* g_appNameStr;
+extern void PsyX_Log_Flush();
 
 void CreateMiniDump(struct _EXCEPTION_POINTERS* exceptionInfo)
 {
@@ -145,6 +146,12 @@ LONG WINAPI unhandled_handler(struct _EXCEPTION_POINTERS* exceptionInfo)
 		sprintf(tmp, "%s (0x%x)\nAddress: %p\n\n\nMinidump '%s.dmp' will be saved.",
 			pName, pRecord->ExceptionCode, pRecord->ExceptionAddress, g_appNameStr);
 	}
+
+	/* The log is a buffered FILE*, flushed only when a loading screen goes up, so
+	 * after a crash it ends mid-line and the last stretch before the fault -- the
+	 * part that says what was happening -- is gone. Write it out first, before the
+	 * message box (which blocks) and the dump. */
+	PsyX_Log_Flush();
 
 	MessageBoxA(NULL, tmp, "Unhandled exception!", MB_OK | MB_ICONERROR);
 	
